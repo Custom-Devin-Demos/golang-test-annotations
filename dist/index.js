@@ -1,6 +1,153 @@
 /******/ (() => { // webpackBootstrap
 /******/ 	var __webpack_modules__ = ({
 
+/***/ 822:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+const core = __importStar(__nccwpck_require__(186));
+const fs = __importStar(__nccwpck_require__(147));
+const path = __importStar(__nccwpck_require__(17));
+const line_by_line_1 = __importDefault(__nccwpck_require__(752));
+try {
+    const testResultsPath = core.getInput('test-results');
+    if (!fs.existsSync(testResultsPath)) {
+        core.warning(`No file was found with the provided path: ${testResultsPath}.`);
+        process.exit(0);
+    }
+    const obj = {};
+    const lr = new line_by_line_1.default(testResultsPath);
+    lr.on('line', function (line) {
+        const currentLine = JSON.parse(line);
+        const testName = currentLine.Test;
+        if (typeof testName === 'undefined') {
+            return;
+        }
+        let packageName = currentLine.Package.split('/').slice(3).join('/');
+        const key = packageName + '/' + testName;
+        if (currentLine.Action === 'output') {
+            const output = currentLine.Output;
+            if (typeof output === 'undefined') {
+                return;
+            }
+            if (/^(=== RUN|\s*--- (FAIL|PASS): )/.test(output ?? '')) {
+                return;
+            }
+            obj[key] ?? (obj[key] = { output: [], packageName });
+            obj[key].output.push(output);
+        }
+        if (currentLine.Action === 'fail') {
+            obj[key] ?? (obj[key] = { output: [], packageName });
+            obj[key].status = 'FAIL';
+        }
+    });
+    lr.on('end', function () {
+        const messages = [];
+        for (const { output, status, packageName } of Object.values(obj)) {
+            if (status !== 'FAIL') {
+                continue;
+            }
+            let current;
+            for (const line of output) {
+                const m = line.match(/^.*\s+(?<file>\S+\.go):(?<line>\d+): (?<message>.*\n)$/);
+                if (m?.groups) {
+                    const { file: fileMatch, line: lineNum, message: messageMatch } = m.groups;
+                    const file = fileMatch && path.isAbsolute(fileMatch) ? fileMatch : path.join(packageName, fileMatch);
+                    const startLine = Number(lineNum);
+                    current = { file, startLine };
+                    messages.push({ message: messageMatch, location: current });
+                }
+                else if (current) {
+                    messages.push({ message: line, location: current });
+                }
+            }
+            if (!current) {
+                const testingStackFrame = /(\S+testing\.go):(\d+).*\n?/g;
+                const stackFrame = /(?<file>\S+\.go):(?<startLine>\d+).*\n?/g;
+                const lastStackFrame = output
+                    .join('')
+                    .replace(testingStackFrame, '')
+                    .match(stackFrame)
+                    ?.pop() ?? '';
+                const match = stackFrame.exec(lastStackFrame);
+                if (match?.groups) {
+                    const { file: fileMatch, startLine: startLineStr } = match.groups;
+                    if (fileMatch !== undefined && startLineStr !== undefined) {
+                        const file = fileMatch && path.isAbsolute(fileMatch) ? fileMatch : path.join(packageName, fileMatch);
+                        messages.push({
+                            message: output.join(''),
+                            location: { file, startLine: Number(startLineStr) }
+                        });
+                    }
+                }
+            }
+        }
+        const merged = new Map();
+        for (const { message, location } of messages) {
+            const loc = `${location?.file}:${location?.startLine}`;
+            if (merged.has(loc)) {
+                const existing = merged.get(loc);
+                existing.message += '' + message;
+            }
+            else {
+                merged.set(loc, { message, location });
+            }
+        }
+        [...merged.values()].forEach(({ message, location }) => {
+            core.error(message, location);
+        });
+    });
+}
+catch (error) {
+    if (error instanceof Error) {
+        core.setFailed(error.message);
+    }
+    else {
+        core.setFailed(String(error));
+    }
+}
+
+
+/***/ }),
+
 /***/ 351:
 /***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
 
@@ -1868,108 +2015,12 @@ module.exports = require("util");
 /******/ 	if (typeof __nccwpck_require__ !== 'undefined') __nccwpck_require__.ab = __dirname + "/";
 /******/ 	
 /************************************************************************/
-var __webpack_exports__ = {};
-// This entry need to be wrapped in an IIFE because it need to be isolated against other modules in the chunk.
-(() => {
-const core = __nccwpck_require__(186);
-const lineReader = __nccwpck_require__(752);
-const fs = __nccwpck_require__(147);
-const path = __nccwpck_require__(17);
-
-try {
-	const testResultsPath = core.getInput('test-results');;
-
-	if (!fs.existsSync(testResultsPath)) {
-		core.warning(
-			`No file was found with the provided path: ${testResultsPath}.`
-		)
-		return
-	}
-
-	let obj = {};
-	let lr = new lineReader(testResultsPath);
-	lr.on('line', function (line) {
-		const currentLine = JSON.parse(line);
-		const testName = currentLine.Test;
-		if (typeof testName === "undefined") {
-			return;
-		}
-
-		// Strip github.com/owner/repo package from the path by default
-		let packageName = currentLine.Package.split("/").slice(3).join("/");
-        let key = packageName + "/" + testName;
-        if (currentLine.Action === "output") {
-            let output = currentLine.Output;
-            if (typeof output === "undefined") {
-                return;
-            }
-            // output = output.replace("\n", "%0A").replace("\r", "%0D")
-            if (/^(=== RUN|\s*--- (FAIL|PASS): )/.test(output ?? '')) {
-                return;
-            }
-            obj[key] ??= { output: [], packageName };
-            obj[key].output.push(output);
-        }
-        if (currentLine.Action === "fail") {
-            obj[key] ??= { output: [], packageName };
-            obj[key].status = "FAIL";
-        }
-	});
-	lr.on('end', function () {
-        const messages = [];
-		for (const { output, status, packageName } of Object.values(obj)) {
-			if (status !== "FAIL") {
-                continue;
-			}
-            let current
-            for (const line of output) {
-                // ^(?:.*\s+|\s*) - non-greedy match of any chars followed by a space or, a space.
-                // (?<file>\S+\.go):(?<line>\d+):  - gofile:line: followed by a space.
-                // (?<message>.\n)$ - all remaining message up to $.
-                const m = line.match(/^.*\s+(?<file>\S+\.go):(?<line>\d+): (?<message>.*\n)$/);
-                if (m?.groups) {
-                    const file = m.groups.file && path.isAbsolute(m.groups.file) ? m.groups.file : path.join(packageName, m.groups.file);
-                    const startLine = Number(m.groups.line);
-                    current = { file ,startLine };
-                    messages.push({ message: m.groups.message, location: current });
-                } else if (current) {
-                    messages.push({ message: line, location: current });
-                }
-            }
-            if (!current) {
-                // parse golang stack trace
-                const testingStackFrame = /(\S+testing\.go):(\d+).*\n?/g;
-                const stackFrame = /(?<file>\S+\.go):(?<startLine>\d+).*\n?/g;
-                const lastStackFrame = output
-                    .join("")
-                    .replace(testingStackFrame, "")
-                    .match(stackFrame)
-                    ?.pop() ?? "";
-                const { file, startLine } = stackFrame.exec(lastStackFrame)?.groups ?? {};
-				if (file !== undefined && startLine !== undefined) {
-					messages.push({ message: output.join(""), location: { file: file && path.isAbsolute(file) ? file : path.join(packageName, file), startLine: Number(startLine) } });
-				}
-            }
-		}
-        const merged = new Map();
-        for (const { message, location } of messages) {
-            const loc = `${location?.file}:${location?.startLine}`;
-            if (merged.has(loc)) {
-                merged.get(loc).message += '' + message;
-            } else {
-                merged.set(loc, { message, location });
-            }
-        }
-        [...merged.values()].forEach(({ message, location }) => {
-			core.error(message, location);
-        });
-	});
-} catch (error) {
-	core.setFailed(error.message);
-}
-
-})();
-
-module.exports = __webpack_exports__;
+/******/ 	
+/******/ 	// startup
+/******/ 	// Load entry module and return exports
+/******/ 	// This entry module is referenced by other modules so it can't be inlined
+/******/ 	var __webpack_exports__ = __nccwpck_require__(822);
+/******/ 	module.exports = __webpack_exports__;
+/******/ 	
 /******/ })()
 ;

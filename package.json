@@ -2,10 +2,11 @@
   "name": "golang-test-annoations",
   "version": "1.0.0",
   "description": "A github action which annotates failed tests.",
-  "main": "index.js",
+  "main": "lib/index.js",
   "scripts": {
-    "run": "node index.js",
-    "build": "ncc build index.js --license licenses.txt",
+    "run": "node lib/index.js",
+    "build": "tsc && ncc build lib/index.js --license licenses.txt -o dist",
+    "compile": "tsc",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
@@ -23,5 +24,9 @@
     "@actions/core": "^1.6.0",
     "@vercel/ncc": "^0.36.1",
     "line-by-line": "^0.1.6"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0"
   }
 }
